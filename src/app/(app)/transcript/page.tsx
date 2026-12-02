@@ -263,7 +263,7 @@ export default function TranscriptPage() {
           >
             <div className="text-[15px] font-medium">Glisse tes vidéos ici (plusieurs d&apos;un coup), clique pour les choisir, ou Ctrl+V</div>
             <div className="dim text-[12.5px] mt-1.5">
-              Transcription mot pour mot avec le modèle le plus précis d&apos;OpenAI, contrôlée par un second modèle pour ne sauter aucune phrase. Compte 1 à 3 minutes par vidéo, deux vidéos à la fois.
+              Trois moteurs en parallèle (ElevenLabs Scribe, gpt-4o-transcribe, whisper) : toute phrase entendue par l&apos;un et ratée par l&apos;autre est réinsérée. Compte 1 à 3 minutes par vidéo, deux vidéos à la fois.
             </div>
             <input
               ref={inputRef}

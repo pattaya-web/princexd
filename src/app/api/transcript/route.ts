@@ -79,7 +79,7 @@ async function runTranscribe(url: string, setStep: (s: string) => void): Promise
   setStep("Lecture de la vidéo et extraction de la piste audio…");
   const { data, filename, sizeMb } = await readForTranscription(url);
 
-  setStep(`Transcription (${PRECISE_MODEL} + contrôle ${CHECK_MODEL}), ${sizeMb} Mo d'audio…`);
+  setStep(`Transcription par 3 moteurs (ElevenLabs Scribe, ${PRECISE_MODEL}, ${CHECK_MODEL}), ${sizeMb} Mo d'audio…`);
   const r = await transcribeChecked(data, filename, { prompt: VOCAB, setStep });
   return { text: formatTranscript(r.text), language: guessLanguage(r.text), model: r.model, sizeMb };
 }

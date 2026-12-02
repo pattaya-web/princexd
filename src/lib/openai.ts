@@ -58,7 +58,8 @@ interface TranscriptionResponse {
 export async function transcribe(
   data: ArrayBuffer,
   filename: string,
-  opts: { model?: string; prompt?: string } = {},
+  /** `padded` : l'audio a déjà son silence de tête (lib/transcribe-checked). */
+  opts: { model?: string; prompt?: string; padded?: boolean } = {},
 ): Promise<{ text: string; language: string }> {
   const key = getOpenAiKey();
   if (!key) {
@@ -70,7 +71,7 @@ export async function transcribe(
 
   // Une seconde de silence en tête : sans elle, la première phrase saute.
   // Au passage la vidéo devient une piste audio seule, bien plus légère.
-  const padded = await padAudioStart(data, filename);
+  const padded = opts.padded ? { data, filename } : await padAudioStart(data, filename);
   if (padded) {
     data = padded.data;
     filename = padded.filename;
