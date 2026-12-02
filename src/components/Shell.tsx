@@ -516,6 +516,7 @@ const NAV: { section: string; items: { href: string; label: string; icon: string
       { href: "/instagram", label: "Instagram", icon: "◈" },
       { href: "/insights", label: "Winning Format", icon: "◎" },
       { href: "/content", label: "Concurrence", icon: "◫" },
+      { href: "/transcript", label: "Transcript", icon: "≡" },
       { href: "/swipe", label: "Swipe file", icon: "⇥" },
       { href: "/swipe/reels", label: "Tinder des Reels", icon: "♥" },
     ],
@@ -538,7 +539,6 @@ const NAV: { section: string; items: { href: string; label: string; icon: string
       { href: "/montage", label: "Espace monteur", icon: "✂" },
       { href: "/temoignages", label: "Témoignages", icon: "★" },
       { href: "/tournage", label: "Kit tournage", icon: "▶" },
-      { href: "/transcript", label: "Transcript", icon: "≡" },
       { href: "/youtube", label: "Vidéos YouTube", icon: "▶" },
     ],
   },
@@ -598,6 +598,7 @@ const SIMPLE_NAV: typeof NAV = [
     items: [
       { href: "/instagram", label: "Instagram", icon: "◈" },
       { href: "/insights", label: "Winning Format", icon: "◎" },
+      { href: "/transcript", label: "Transcript", icon: "≡" },
       { href: "/swipe", label: "Swipe file", icon: "⇥" },
       { href: "/swipe/reels", label: "Tinder des Reels", icon: "♥" },
       { href: "/studio", label: "Studio IA", icon: "✦" },

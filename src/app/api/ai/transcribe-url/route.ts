@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readDB, writeDB } from "@/lib/db";
 import { MAX_UPLOAD_BYTES, transcribe } from "@/lib/openai";
+import { transcribeChecked } from "@/lib/transcribe-checked";
 import { DownloadError, downloadAudio, isSupportedUrl, toArrayBuffer } from "@/lib/ytdlp";
 import { ensureCreatorVideo, extractAudio } from "@/lib/video-source";
 import { jobStatusResponse, respondAsJobBuffered } from "@/lib/bg-jobs";
@@ -85,7 +86,7 @@ async function handlePost(req: NextRequest) {
       );
     }
 
-    const { text, language } = await transcribe(toArrayBuffer(data), filename, {
+    const { text, language } = await transcribeChecked(toArrayBuffer(data), filename, {
       prompt: TRANSCRIBE_VOCAB,
     });
 

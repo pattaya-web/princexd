@@ -1,3 +1,4 @@
+import { padAudioStart } from "./audio-pad";
 import { getSettings } from "./db";
 import { formatTranscript } from "./format";
 
@@ -67,6 +68,14 @@ export async function transcribe(
     );
   }
 
+  // Une seconde de silence en tête : sans elle, la première phrase saute.
+  // Au passage la vidéo devient une piste audio seule, bien plus légère.
+  const padded = await padAudioStart(data, filename);
+  if (padded) {
+    data = padded.data;
+    filename = padded.filename;
+  }
+
   if (data.byteLength > MAX_UPLOAD_BYTES) {
     const mb = (data.byteLength / 1024 / 1024).toFixed(1);
     throw new OpenAiError(
@@ -78,7 +87,7 @@ export async function transcribe(
   const model = opts.model?.trim() || getSettings().transcribeModel || "gpt-4o-mini-transcribe";
 
   const form = new FormData();
-  form.append("file", new Blob([data], { type: "video/mp4" }), filename);
+  form.append("file", new Blob([data], { type: padded ? "audio/mp4" : "video/mp4" }), filename);
   form.append("model", model);
   form.append("response_format", "json");
   // Le prompt sert de lexique. Il doit rester une LISTE DE TERMES : une phrase

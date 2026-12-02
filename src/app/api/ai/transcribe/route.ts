@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSettings, readDB, writeDB } from "@/lib/db";
 import { fetchMediaUrl, InstagramError } from "@/lib/instagram";
 import { MAX_UPLOAD_BYTES, OpenAiError, transcribe } from "@/lib/openai";
+import { transcribeChecked } from "@/lib/transcribe-checked";
 import { downloadAudio, toArrayBuffer } from "@/lib/ytdlp";
 import { jobStatusResponse, respondAsJobBuffered } from "@/lib/bg-jobs";
 
@@ -91,7 +92,7 @@ async function handlePost(req: NextRequest) {
     }
 
     const settings = getSettings();
-    const { text, language } = await transcribe(data, filename, { prompt: TRANSCRIBE_VOCAB });
+    const { text, language } = await transcribeChecked(data, filename, { prompt: TRANSCRIBE_VOCAB });
 
     const fresh = readDB();
     const target = fresh.posts.find((p) => p.id === postId);

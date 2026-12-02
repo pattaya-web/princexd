@@ -3,7 +3,7 @@ import { elapsed, getJob, startJob } from "@/lib/bg-jobs";
 import { formatTranscript } from "@/lib/format";
 import { askText } from "@/lib/kie";
 import { readForTranscription } from "@/lib/media-audio";
-import { OpenAiError, transcribe } from "@/lib/openai";
+import { CHECK_MODEL, PRECISE_MODEL, transcribeChecked } from "@/lib/transcribe-checked";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +11,6 @@ export const dynamic = "force-dynamic";
 const VOCAB =
   "Shopify, AliExpress, e-commerce, dropshipping, Meta Ads, TikTok, Instagram, tunnel, ROAS, IA, ChatGPT, Claude, coaching, closer, setter";
 
-/** Le plus precis chez OpenAI ; whisper-1 en secours (audios tres longs). */
-const PRECISE_MODEL = "gpt-4o-transcribe";
-const FALLBACK_MODEL = "whisper-1";
 
 const TRANSLATE_SYSTEM = `Tu traduis la transcription d'une vidéo vers le français.
 Tu restitues exactement ce qui est dit, phrase par phrase, dans le même ordre, sans résumer, sans commenter et sans ajouter de titre.
@@ -82,20 +79,9 @@ async function runTranscribe(url: string, setStep: (s: string) => void): Promise
   setStep("Lecture de la vidéo et extraction de la piste audio…");
   const { data, filename, sizeMb } = await readForTranscription(url);
 
-  setStep(`Transcription (${PRECISE_MODEL}), ${sizeMb} Mo d'audio…`);
-  let model = PRECISE_MODEL;
-  let text: string;
-  try {
-    text = (await transcribe(data, filename, { model, prompt: VOCAB })).text;
-  } catch (e) {
-    const err = e as OpenAiError;
-    // Cle refusee, fichier trop lourd ou aucune parole : whisper ne fera pas mieux.
-    if ([401, 413, 422].includes(err.code)) throw err;
-    setStep(`Le modèle précis a refusé (${err.message.slice(0, 80)}). Nouvel essai avec ${FALLBACK_MODEL}…`);
-    model = FALLBACK_MODEL;
-    text = (await transcribe(data, filename, { model, prompt: VOCAB })).text;
-  }
-  return { text: formatTranscript(text), language: guessLanguage(text), model, sizeMb };
+  setStep(`Transcription (${PRECISE_MODEL} + contrôle ${CHECK_MODEL}), ${sizeMb} Mo d'audio…`);
+  const r = await transcribeChecked(data, filename, { prompt: VOCAB, setStep });
+  return { text: formatTranscript(r.text), language: guessLanguage(r.text), model: r.model, sizeMb };
 }
 
 async function runTranslate(text: string, setStep: (s: string) => void): Promise<{ text: string }> {

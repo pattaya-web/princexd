@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { refuseUnless } from "@/lib/sales/access";
 import { readDB, writeDB } from "@/lib/db";
 import { MAX_UPLOAD_BYTES, OpenAiError, transcribe } from "@/lib/openai";
+import { transcribeChecked } from "@/lib/transcribe-checked";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -60,11 +61,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const data = await file.arrayBuffer();
-    const { text, language } = await transcribe(data, file.name, {
-      prompt: TRANSCRIBE_VOCAB,
-    });
-
     const swipeId = form.get("swipeId");
+    // Vidéo de la Swipe file : transcription contrôlée (aucune phrase sautée).
+    // Dictée vocale (sans swipeId) : un seul modèle, pour rester rapide.
+    const { text, language } = typeof swipeId === "string" && swipeId
+      ? await transcribeChecked(data, file.name, { prompt: TRANSCRIBE_VOCAB })
+      : await transcribe(data, file.name, { prompt: TRANSCRIBE_VOCAB });
+
     if (typeof swipeId === "string" && swipeId) {
       const db = readDB();
       const swipe = db.swipes.find((s) => s.id === swipeId);
