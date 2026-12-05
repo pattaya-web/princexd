@@ -309,6 +309,8 @@ export interface Settings {
   salesSalimPurgedAt?: string;
   /** Bascule unique (2026-10-28) : fiche élève de Lucas créée (accès offert, sans vente). */
   studentLucasAddedAt?: string;
+  /** Bascule unique (2026-12-05) : fiche élève d'Alex créée (identifiant « alex », sans vente). */
+  studentAlexAddedAt?: string;
   /** Bascule unique (2026-10-28) : Lucas est aussi le monteur, son bouton « Espace monteur » est ouvert. */
   studentLucasEditorAt?: string;
   /** Bascule unique (2026-10-28) : son prénom s'écrit Luca, identifiant « luca ». */

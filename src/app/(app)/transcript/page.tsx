@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { api } from "@/lib/client";
-import { formatBytes, takeFiles, uploadFile } from "@/lib/upload-client";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { formatBytes, takeFiles } from "@/lib/upload-client";
+import * as tq from "@/lib/transcript-queue";
+import type { Item, Result } from "@/lib/transcript-queue";
 import { Card, InfoNote, PageHeader, useToast } from "@/components/ui";
 
 /**
@@ -10,59 +11,16 @@ import { Card, InfoNote, PageHeader, useToast } from "@/components/ui";
  *
  * On dépose une ou plusieurs vidéos (mp4, mov, ou un simple audio) : chacune
  * ressort en texte complet, mot pour mot, mis en paragraphes, puis traduite
- * en français si elle n'y est pas déjà (case cochée par défaut). Les vidéos
- * passent deux par deux ; les résultats restent dans le navigateur pour ne
- * pas les perdre sur un rechargement.
+ * en français si elle n'y est pas déjà (case cochée par défaut).
  *
- * Tout ce qui est long (transcription, traduction) tourne en tâche de fond
- * côté serveur ; la page suit l'avancement toutes les 3 s.
+ * Le son est extrait dans le navigateur et seul lui part au serveur (quelques
+ * Mo au lieu de la vidéo). La file vit dans lib/transcript-queue : elle
+ * continue quand on change de page dans l'outil, et une transcription lancée
+ * reprend après un rechargement.
  */
-
-const KEY = "princexd:transcripts";
-const OLD_KEY = "princexd:transcript";
-const AUTO_KEY = "princexd:transcript-auto-fr";
-/** Vidéos traitées en même temps : au-delà, l'envoi sature la connexion. */
-const PARALLEL = 2;
-
-interface Result {
-  text: string;
-  language: "fr" | "en" | "autre";
-  model: string;
-  sizeMb: number;
-}
-
-interface Item {
-  id: string;
-  name: string;
-  size: number;
-  state: "waiting" | "working" | "done" | "error";
-  step?: string;
-  error?: string;
-  result?: Result;
-  translation?: string;
-  translating?: boolean;
-}
 
 const ACCEPT = /\.(mp4|mov|m4v|webm|mkv|avi|mp3|m4a|wav|aac|ogg)$/i;
 const isMedia = (f: File) => ACCEPT.test(f.name) || f.type.startsWith("video/") || f.type.startsWith("audio/");
-
-/** Suit une tâche de fond jusqu'au résultat ; tolère les 502 passagers de Cloudflare. */
-async function followJob<T>(jobId: string, onStep: (step: string, elapsed: number) => void): Promise<T> {
-  let failures = 0;
-  for (;;) {
-    await new Promise((r) => setTimeout(r, 3000));
-    const res = await fetch(`/api/transcript?job=${encodeURIComponent(jobId)}`, { cache: "no-store" }).catch(() => null);
-    const body = res ? ((await res.json().catch(() => null)) as { status?: string; step?: string; elapsed?: number; result?: T; error?: string } | null) : null;
-    if (!res || (res.status >= 500 && body?.status !== "error")) {
-      if (++failures > 10) throw new Error(res ? `Erreur ${res.status}` : "connexion perdue");
-      continue;
-    }
-    if (!res.ok || !body) throw new Error(body?.error ?? `Erreur ${res.status}`);
-    failures = 0;
-    if (body.status === "done" && body.result) return body.result;
-    onStep(body.step ?? "", body.elapsed ?? 0);
-  }
-}
 
 function download(name: string, text: string) {
   const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
@@ -92,124 +50,20 @@ function bundle(items: Item[]): string {
 export default function TranscriptPage() {
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [items, setItems] = useState<Item[]>([]);
-  const [autoFr, setAutoFr] = useState(true);
+  const items = useSyncExternalStore(tq.subscribe, tq.getItems, tq.getServerItems);
+  const autoFr = useSyncExternalStore(tq.subscribe, tq.getAutoFr, tq.getServerAutoFr);
   const [dragging, setDragging] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const files = useRef(new Map<string, File>());
-  const running = useRef(0);
-  const autoFrRef = useRef(autoFr);
-  autoFrRef.current = autoFr;
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        // Une tâche coupée par un rechargement ne reprendra pas : on le dit.
-        const list = (JSON.parse(raw) as Item[]).map((i) =>
-          i.state === "done" || i.state === "error" ? { ...i, translating: false } : { ...i, state: "error" as const, error: "Interrompu par un rechargement de la page : redépose la vidéo." },
-        );
-        setItems(list);
-      } else {
-        // Ancienne page à une seule vidéo : on reprend son dernier résultat.
-        const old = localStorage.getItem(OLD_KEY);
-        if (old) {
-          const s = JSON.parse(old) as { name: string; result: Result; translation?: string };
-          setItems([{ id: "ancien", name: s.name, size: 0, state: "done", result: s.result, translation: s.translation }]);
-        }
-      }
-      const auto = localStorage.getItem(AUTO_KEY);
-      if (auto !== null) setAutoFr(auto === "1");
-    } catch {
-      /* navigateur sans stockage : on repart de zéro */
-    }
-    setLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      localStorage.setItem(KEY, JSON.stringify(items));
-    } catch {
-      /* sans conséquence */
-    }
-  }, [items, loaded]);
-
-  const patch = (id: string, p: Partial<Item>) => setItems((list) => list.map((i) => (i.id === id ? { ...i, ...p } : i)));
-
-  const translate = async (id: string, text: string) => {
-    patch(id, { translating: true, step: "Traduction en français…" });
-    try {
-      const { jobId } = await api<{ jobId: string }>("/api/transcript", { method: "POST", body: JSON.stringify({ action: "translate", text }) });
-      const out = await followJob<{ text: string }>(jobId, (step, s) => patch(id, { step: `${step} ${s} s` }));
-      patch(id, { translation: out.text, translating: false, step: undefined });
-    } catch (e) {
-      patch(id, { translating: false, step: `Traduction impossible : ${(e as Error).message}` });
-    }
-  };
-
-  const runItem = async (id: string) => {
-    const file = files.current.get(id);
-    if (!file) return;
-    const size = formatBytes(file.size);
-    patch(id, { state: "working", step: `Envoi (${size})… 0 %`, error: undefined });
-    try {
-      const up = await uploadFile(file, (f) => patch(id, { step: `Envoi (${size})… ${Math.round(f * 100)} %` }));
-      patch(id, { step: "Vidéo reçue, lancement de la transcription…" });
-      const { jobId } = await api<{ jobId: string }>("/api/transcript", { method: "POST", body: JSON.stringify({ url: up.url }) });
-      const result = await followJob<Result>(jobId, (step, s) => patch(id, { step: `${step} ${s} s` }));
-      files.current.delete(id);
-      patch(id, { state: "done", result, step: undefined });
-      if (autoFrRef.current && result.language !== "fr") await translate(id, result.text);
-    } catch (e) {
-      patch(id, { state: "error", error: (e as Error).message, step: undefined });
-    }
-  };
-
-  /** File d'attente (ids), hors de l'état React : un lancement n'a lieu qu'une fois. */
-  const queue = useRef<string[]>([]);
-
-  /** Lance les vidéos en attente, deux à la fois. */
-  const pump = () => {
-    while (running.current < PARALLEL && queue.current.length) {
-      const id = queue.current.shift()!;
-      if (!files.current.has(id)) continue;
-      running.current++;
-      void runItem(id).finally(() => {
-        running.current--;
-        pump();
-      });
-    }
-  };
+  useEffect(() => tq.start(), []);
 
   const add = (picked: File[]) => {
     const ok = picked.filter(isMedia);
     if (ok.length < picked.length) toast(`${picked.length - ok.length} fichier(s) ignoré(s) : ni vidéo ni audio.`);
-    if (!ok.length) return;
-    const fresh: Item[] = ok.map((f) => {
-      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-      files.current.set(id, f);
-      return { id, name: f.name, size: f.size, state: "waiting" };
-    });
-    // Les plus récentes en haut ; traitées dans l'ordre où elles ont été choisies.
-    setItems((list) => [...fresh, ...list]);
-    queue.current.push(...fresh.map((i) => i.id));
-    pump();
+    if (ok.length) tq.add(ok);
   };
 
   const retry = (id: string) => {
-    if (!files.current.has(id)) {
-      toast("Le fichier n'est plus en mémoire : redépose la vidéo.");
-      return;
-    }
-    patch(id, { state: "waiting", error: undefined });
-    queue.current.push(id);
-    pump();
-  };
-
-  const remove = (id: string) => {
-    files.current.delete(id);
-    setItems((list) => list.filter((i) => i.id !== id));
+    if (!tq.retry(id)) toast("Le fichier n'est plus en mémoire : redépose la vidéo.");
   };
 
   // Ctrl+V de vidéos copiées depuis l'explorateur.
@@ -245,7 +99,7 @@ export default function TranscriptPage() {
       />
 
       <div className="flex flex-col gap-4">
-        <Card title="Vidéos" subtitle="mp4, mov, webm ou un audio, autant que tu veux. Les gros fichiers passent aussi : seul le son est envoyé à la transcription.">
+        <Card title="Vidéos" subtitle="mp4, mov, webm ou un audio, autant que tu veux. Le son est extrait sur ton ordinateur : même une vidéo 4K de 500 Mo part en quelques secondes.">
           <div
             className="rounded-[12px] p-6 sm:p-8 text-center cursor-pointer"
             style={{
@@ -263,7 +117,7 @@ export default function TranscriptPage() {
           >
             <div className="text-[15px] font-medium">Glisse tes vidéos ici (plusieurs d&apos;un coup), clique pour les choisir, ou Ctrl+V</div>
             <div className="dim text-[12.5px] mt-1.5">
-              Trois moteurs en parallèle (ElevenLabs Scribe, gpt-4o-transcribe, whisper) : toute phrase entendue par l&apos;un et ratée par l&apos;autre est réinsérée. Compte 1 à 3 minutes par vidéo, deux vidéos à la fois.
+              ElevenLabs Scribe v2, le meilleur moteur, contrôlé par gpt-4o-transcribe et whisper : une phrase ratée n&apos;est réinsérée que si les deux contrôles l&apos;ont entendue, jamais d&apos;invention. Seul le son est envoyé, les vidéos passent toutes en même temps (1 à 3 min). Tu peux changer de page pendant ce temps.
             </div>
             <input
               ref={inputRef}
@@ -272,8 +126,11 @@ export default function TranscriptPage() {
               accept="video/*,audio/*,.mp4,.mov,.m4v,.webm,.mkv,.avi,.mp3,.m4a,.wav"
               className="hidden"
               onChange={async (e) => {
-                const picked = await takeFiles(e.currentTarget);
-                e.currentTarget.value = "";
+                // Après un await, React remet e.currentTarget à null : le champ est gardé avant.
+                // (2026-12-05 : `e.currentTarget.value = ""` plantait ici, et aucune vidéo choisie au bouton ne partait.)
+                const input = e.currentTarget;
+                const picked = await takeFiles(input);
+                try { input.value = ""; } catch { /* sans conséquence */ }
                 add(picked);
               }}
             />
@@ -284,10 +141,7 @@ export default function TranscriptPage() {
               <input
                 type="checkbox"
                 checked={autoFr}
-                onChange={(e) => {
-                  setAutoFr(e.target.checked);
-                  try { localStorage.setItem(AUTO_KEY, e.target.checked ? "1" : "0"); } catch { /* sans conséquence */ }
-                }}
+                onChange={(e) => tq.setAutoFr(e.target.checked)}
               />
               Traduire automatiquement en français (si la vidéo n&apos;y est pas déjà)
             </label>
@@ -310,9 +164,9 @@ export default function TranscriptPage() {
             key={item.id}
             item={item}
             onCopy={copy}
-            onTranslate={() => item.result && void translate(item.id, item.result.text)}
+            onTranslate={() => void tq.translate(item.id)}
             onRetry={() => retry(item.id)}
-            onRemove={() => remove(item.id)}
+            onRemove={() => tq.remove(item.id)}
           />
         ))}
 

@@ -319,6 +319,13 @@ export function readDB(): DB {
     settings.studentLucasAddedAt = now;
     writeDB(cache.db);
   }
+  /* Alex (2026-12-05) : élève, accès demandé par Mady, identifiant « alex » sans mot de passe. */
+  if (!settings.studentAlexAddedAt) {
+    const now = new Date().toISOString();
+    seedFreeStudent(cache.db, now, newId, { name: "Alex", username: "alex", notes: "Accès plateforme posé le 2026-12-05 à la demande de Mady, sans vente." });
+    settings.studentAlexAddedAt = now;
+    writeDB(cache.db);
+  }
   // Lucas est aussi le monteur : son bouton « Espace monteur » est ouvert.
   if (!settings.studentLucasEditorAt) {
     const lucas = cache.db.students.find((s) => (s.username ?? "").toLowerCase() === "lucas");

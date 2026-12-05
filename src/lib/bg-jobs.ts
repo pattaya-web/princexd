@@ -41,13 +41,19 @@ interface StoredResponse {
   body: string;
 }
 
-const jobs = new Map<string, JobState<unknown>>();
+/*
+ * Registre posé sur globalThis : en dev, Next recharge les modules à chaque
+ * compilation (changer de page suffit) et une Map de module repartait vide,
+ * d'où « Tâche introuvable » au milieu d'une transcription.
+ */
+const store = globalThis as unknown as { __bgJobs?: Map<string, JobState<unknown>>; __bgJobsTtl?: Map<string, number> };
+const jobs = (store.__bgJobs ??= new Map<string, JobState<unknown>>());
 const TTL = 20 * 60_000;
 const JOB_MAX_MS = 15 * 60_000;
 export const JOB_HEADER = "x-bg-job";
 
 /** Duree de vie propre a une tache longue (transcript d'une video de 3 h) : son plafond, plus 5 minutes pour que la page lise le resultat. */
-const ttlOf = new Map<string, number>();
+const ttlOf = (store.__bgJobsTtl ??= new Map<string, number>());
 
 function sweep() {
   const now = Date.now();
