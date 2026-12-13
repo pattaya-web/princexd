@@ -439,7 +439,7 @@ export function VideoCreate({ jobs, onQueued, student = false }: { jobs: StudioJ
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="flex items-center justify-between gap-3 pt-3 flex-wrap" style={{ borderTop: "1px solid var(--border)" }}>
+      <div className="studio-sticky-actions flex items-center justify-between gap-3 pt-3 flex-wrap" style={{ borderTop: "1px solid var(--border)" }}>
         <span className="dim text-[12px] leading-snug">
           <span className="font-medium" style={{ color: "var(--text)" }}>≈ {fmtInt(credits)} crédits</span> · {fmtUsdInEur(credits * 0.005)}
           {variants > 1 && <> · {variants} vidéos</>}

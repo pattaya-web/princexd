@@ -126,6 +126,39 @@ function StudioInner() {
   const topTab = session?.isAdmin ? topTabRaw : "studio";
   /* Panneau flottant replie sur sa ligne d'onglets : la galerie en entier. */
   const [dockMin, setDockMin] = useLocalState("studio-dock-min", false);
+  /*
+   * Telephone : la bulle « Assistant » occupe le coin bas droit, exactement
+   * la ou se trouve « Générer ». Tant que le formulaire est deplie, le CSS la
+   * retire (body.studio-dock-open) ; « ▾ Réduire » la fait revenir.
+   */
+  const dockRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    document.body.classList.add("studio-page");
+    return () => {
+      document.body.classList.remove("studio-page");
+      document.body.style.removeProperty("--studio-dock-h");
+    };
+  }, []);
+  useEffect(() => {
+    const cls = "studio-dock-open";
+    document.body.classList.toggle(cls, !dockMin);
+    return () => document.body.classList.remove(cls);
+  }, [dockMin]);
+  /*
+   * Replie, le panneau laisse une barre en bas : les boutons flottants
+   * (« Assistant », TODO) se posent juste au-dessus, sinon ils recouvrent
+   * « ▴ Ouvrir » et le formulaire ne se rouvre plus.
+   */
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const publish = () =>
+      document.body.style.setProperty("--studio-dock-h", `${Math.round(el.getBoundingClientRect().height)}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [modelId, setModelId] = useState(() => firstOfKind("image").id);
   const [input, setInput] = useState<Record<string, unknown>>(() => defaultsFor(firstOfKind("image")));
   const [swap, setSwap] = useState(false);
@@ -708,6 +741,8 @@ function StudioInner() {
           défile à l'intérieur quand il est long.
         */}
         <div
+          ref={dockRef}
+          data-min={dockMin ? "true" : "false"}
           className="swap-dock sticky z-20 w-full max-w-[920px] mx-auto"
           style={{ bottom: 12, maxHeight: "78vh", overflowY: "auto", borderRadius: 14, boxShadow: "0 18px 50px -12px rgb(0 0 0 / 0.35), var(--shadow-lg)" }}
         >
@@ -742,7 +777,7 @@ function StudioInner() {
               )}
               <button
                 type="button"
-                className="btn btn-ghost btn-sm ml-auto"
+                className="studio-dock-toggle btn btn-ghost btn-sm ml-auto"
                 onClick={() => setDockMin((v) => !v)}
                 title={dockMin ? "Ouvrir le formulaire" : "Réduire le formulaire pour voir la galerie"}
               >
@@ -797,7 +832,7 @@ function StudioInner() {
                     prompt a droite sans cadre, qui grandit avec le texte.
                     Rien ne prend de place pour rien au-dessus de la galerie.
                   */}
-                  <div className="flex items-start gap-3 rounded-[12px] p-2" style={{ background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+                  <div className="studio-prompt-row flex items-start gap-3 rounded-[12px] p-2" style={{ background: "var(--surface-2)", border: "1px solid var(--border)" }}>
                   {media.length > 0 && (
                     <div className="flex flex-wrap gap-2 items-start shrink-0">
                       {media.map((f) =>
@@ -854,8 +889,8 @@ function StudioInner() {
                     reglages courts, dictee, cout, Generer. Le panneau flotte
                     au-dessus de la galerie, chaque ligne gagnee s'y voit.
                   */}
-                  <div className="flex items-end gap-3">
-                  <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                  <div className="studio-actions flex items-end gap-3">
+                  <div className="studio-settings flex flex-wrap items-center gap-2 flex-1 min-w-0">
                     <select
                       className="select !w-auto !h-[34px] !text-[12.5px] !py-0 font-medium"
                       style={{ maxWidth: 190 }}
@@ -909,7 +944,7 @@ function StudioInner() {
                   </div>
 
                   {/* Cout + Generer : toujours colles a droite, jamais renvoyes a la ligne. */}
-                  <div className="flex flex-col items-end gap-1 shrink-0">
+                  <div className="studio-go flex flex-col items-end gap-1 shrink-0">
                     <span className="dim text-[11px] leading-none whitespace-nowrap">
                       {eta && <>≈ {duration(eta.sec)} · </>}
                       {model.creditsPerSec ? (

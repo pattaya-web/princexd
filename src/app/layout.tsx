@@ -45,6 +45,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  /*
+   * Telephone : le contenu passe sous l'encoche et sous la barre du bas, et
+   * les panneaux collés en bas (Studio) reprennent cette marge avec
+   * env(safe-area-inset-bottom). Sans cela, le bouton « Générer » du Studio
+   * tombait derriere la barre d'accueil de l'iPhone.
+   */
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f9fbfb" },
     { media: "(prefers-color-scheme: dark)", color: "#0f1416" },

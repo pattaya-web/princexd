@@ -302,7 +302,7 @@ export function TalkingPhoto({ jobs, onQueued }: { jobs: StudioJob[]; onQueued: 
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="flex items-center justify-between gap-3 pt-3 flex-wrap" style={{ borderTop: "1px solid var(--border)" }}>
+      <div className="studio-sticky-actions flex items-center justify-between gap-3 pt-3 flex-wrap" style={{ borderTop: "1px solid var(--border)" }}>
         <span className="dim text-[12px] leading-snug">
           {mode === "text" && text.trim() ? (
             <>

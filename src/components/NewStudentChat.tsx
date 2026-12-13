@@ -138,7 +138,7 @@ export function NewStudentChat({ variant }: { variant: "widget" | "page" }) {
           type="button"
           onClick={() => toggle(true)}
           aria-label="Ouvrir l'assistant"
-          className="fixed right-4 bottom-4 z-40 flex items-center gap-2 rounded-full px-4 h-12 font-semibold text-[14px] shadow-lg"
+          className="assistant-fab fixed right-4 bottom-4 z-40 flex items-center gap-2 rounded-full px-4 h-12 font-semibold text-[14px] shadow-lg"
           style={{ background: "var(--accent)", color: "#fff" }}
         >
           <span aria-hidden>💬</span>
