@@ -1028,6 +1028,13 @@ b {
     border-radius: 12px;
   }
 
+  /* « Effacer » / « Rétablir » : une vraie cible au doigt sous la zone de texte. */
+  .prompt-clear {
+    min-height: 34px;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+
   /* Vignettes + prompt l'un sous l'autre : a 390 px de large, cote a cote ne tient pas. */
   .studio-prompt-row {
     flex-direction: column;

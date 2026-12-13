@@ -1020,23 +1020,66 @@ function PromptBox({
   onChange: (v: string) => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  /*
+   * Dernier prompt efface : « Effacer » vide la zone en un geste (au lieu de
+   * tout selectionner au doigt), « Rétablir » le remet si c'etait une
+   * fausse manoeuvre. Des qu'on reecrit, la sauvegarde n'a plus lieu d'etre.
+   */
+  const [cleared, setCleared] = useState<string | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
   }, [value]);
+  useEffect(() => {
+    if (value) setCleared(null);
+  }, [value]);
+  const filled = value.trim().length > 0;
   return (
-    <textarea
-      ref={ref}
-      rows={2}
-      className="flex-1 min-w-0 bg-transparent outline-none resize-none text-[13px] px-1.5 py-1"
-      style={{ lineHeight: 1.5, minHeight: 52, maxHeight: 168, overflowY: "auto", color: "var(--text)" }}
-      aria-label={label}
-      placeholder={placeholder}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
+    <div className="flex-1 min-w-0 flex flex-col">
+      <textarea
+        ref={ref}
+        rows={2}
+        className="w-full bg-transparent outline-none resize-none text-[13px] px-1.5 py-1"
+        style={{ lineHeight: 1.5, minHeight: 52, maxHeight: 168, overflowY: "auto", color: "var(--text)" }}
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {(filled || cleared !== null) && (
+        <div className="flex justify-end px-1">
+          {filled ? (
+            <button
+              type="button"
+              className="prompt-clear link text-[11.5px]"
+              title="Vider la zone de texte"
+              onClick={() => {
+                setCleared(value);
+                onChange("");
+                ref.current?.focus();
+              }}
+            >
+              ✕ Effacer
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="prompt-clear link text-[11.5px]"
+              title="Remettre le prompt que tu viens d'effacer"
+              onClick={() => {
+                onChange(cleared ?? "");
+                setCleared(null);
+                ref.current?.focus();
+              }}
+            >
+              ↩ Rétablir
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
